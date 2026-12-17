@@ -487,7 +487,11 @@ pub fn run(context: tauri::Context, options: ShellOptions) {
             // A sign-in page in the app means nothing starts until someone has
             // used it: who signs in decides the folder and the admin.
             if let Supervised::UniformRunners { project, cli } = &mode {
-                if app.asset_resolver().get(serve::SIGN_IN_PAGE.to_string()).is_some() {
+                let sign_in_page = serve::has_page(
+                    app.asset_resolver().iter().map(|(key, _)| key),
+                    serve::SIGN_IN_PAGE,
+                );
+                if sign_in_page {
                     diag::log(format!("log file       : {}", log_path.display()));
                     diag::log(format!("connect port   : {port}"));
                     let gate = Arc::new(gate::Gate::new(gate::GateConfig {
