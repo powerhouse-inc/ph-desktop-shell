@@ -14,6 +14,15 @@ use tauri::AppHandle;
 
 pub const SIGN_IN_PAGE: &str = "sign-in.html";
 
+/// Whether the app's own assets hold `page`, by its exact key (keys start
+/// with `/`). Not `AssetResolver::get`: for a page it lacks, Tauri answers
+/// with `{page}.html`, `{page}/index.html` or `index.html`, so it would say
+/// every app has a sign-in page and every app would wait at its gate.
+pub fn has_page<K: AsRef<str>>(keys: impl IntoIterator<Item = K>, page: &str) -> bool {
+    keys.into_iter()
+        .any(|key| key.as_ref().strip_prefix('/').unwrap_or(key.as_ref()) == page)
+}
+
 pub struct SignInServer {
     stopping: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
@@ -87,7 +96,7 @@ fn answer(app: &AppHandle, mut stream: TcpStream) {
 
 #[cfg(test)]
 mod tests {
-    use super::requested_path;
+    use super::{has_page, requested_path, SIGN_IN_PAGE};
 
     #[test]
     fn serves_a_path_without_its_query() {
@@ -110,5 +119,18 @@ mod tests {
     #[test]
     fn refuses_to_climb_out() {
         assert_eq!(requested_path("GET /../secret HTTP/1.1"), None);
+    }
+
+    #[test]
+    fn a_page_is_there_only_under_its_own_key() {
+        // An app without a sign-in page: what Tauri's resolver would answer
+        // with index.html is not a sign-in page.
+        assert!(!has_page(["/index.html", "/launch-queue.js"], SIGN_IN_PAGE));
+        assert!(has_page(["/index.html", "/sign-in.html"], SIGN_IN_PAGE));
+        assert!(has_page(["sign-in.html"], SIGN_IN_PAGE));
+        assert!(!has_page(
+            ["/sign-in.html.map", "/old/sign-in.html"],
+            SIGN_IN_PAGE
+        ));
     }
 }
